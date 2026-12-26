@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Combat Balance Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#10151d;--panel:#19212c;--line:#303b49;--text:#e8edf5;--muted:#9caec1;--cyan:#51ddc2;--orange:#ffac70;--blue:#8bb6ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 12% 0%,#20333c 0,transparent 42%),var(--bg);font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;color:var(--text)}button,input,select{font:inherit}button,select,input[type=number],input[type=text]{border:1px solid var(--line);border-radius:8px;background:#222d3a;color:var(--text);padding:8px 12px}button{cursor:pointer}button:hover{border-color:var(--cyan)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}button:disabled{opacity:.45;cursor:default}.primary{background:var(--cyan);color:#10231f;border-color:var(--cyan);font-weight:700}.shell{max-width:1220px;margin:auto;padding:30px 26px 45px}.eyebrow{font-size:11px;letter-spacing:2px;color:var(--cyan);font-weight:700}.top{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:24px}h1{font-size:clamp(27px,4vw,40px);letter-spacing:1px;line-height:1.2;margin:6px 0}h2{font-size:19px;margin:0 0 14px}h3{font-size:15px;margin:0}p{margin:0}.muted,small{color:var(--muted)}.tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:30px;padding:4px 10px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:20px;min-width:0}.side{display:flex;align-items:center;gap:9px}.dot{width:10px;height:10px;border-radius:50%;background:var(--accent)}.player{--accent:var(--cyan)}.enemy{--accent:var(--orange)}.stat{margin-top:15px}.statline{display:flex;justify-content:space-between;align-items:center}.statline label{font-weight:600}.statline input{width:84px;text-align:right;padding:5px 8px}.stat input[type=range]{width:100%;accent-color:var(--accent);margin:8px 0 0;cursor:pointer}.section{margin-top:18px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.metric{background:#202a36;border:1px solid var(--line);border-radius:10px;padding:13px}.metric strong{display:block;font-size:27px;line-height:1.3;color:var(--accent);font-variant-numeric:tabular-nums}.metric span{font-size:12px;color:var(--muted)}.result{margin-top:14px;border-left:3px solid var(--cyan);background:#203630;padding:12px 15px;border-radius:6px}.result.loss{border-color:var(--orange);background:#382a26}.split{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}.barhead{display:flex;justify-content:space-between;font-size:13px;margin:12px 0 5px}.track{height:10px;background:#303c49;border-radius:20px;overflow:hidden}.fill{height:100%;background:var(--accent);transition:width .2s;border-radius:20px}.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}.log{height:132px;overflow:auto;background:#111923;border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin-top:12px;font-size:13px;color:var(--muted)}.log div{padding:3px 0;border-bottom:1px solid #25303b}.chart{width:100%;display:block;min-height:160px}.legend{display:flex;gap:18px;font-size:12px;color:var(--muted)}.legend i{display:inline-block;width:15px;height:3px;vertical-align:middle;margin-right:5px;background:var(--accent)}.formula{margin-top:16px;font-size:13px}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.savegrid{display:flex;gap:8px;flex-wrap:wrap}.savegrid input,.savegrid select{flex:1;min-width:130px}.status{font-size:13px;color:var(--cyan);min-height:20px;margin-top:8px}details summary{cursor:pointer;color:var(--muted)}footer{margin-top:20px;color:var(--muted);font-size:12px}@media(max-width:760px){.shell{padding:18px 13px}.grid,.split{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}.panel{padding:15px}}
+</style>
+</head>
+<style>
+.rosterhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.rosterhead h2{margin:0}.unit{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:13px;margin-top:10px;background:#1d2733}.unithead{display:flex;gap:8px;align-items:center}.unithead input{min-width:0;flex:1}.unithead button{padding:5px 9px}.unit .stat{margin-top:8px}.unit .statline input{width:74px}.unit .stat input[type=range]{margin-top:2px}.fighters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.fighter{padding:8px;border:1px solid var(--line);border-radius:8px;min-width:0}.fighter span{overflow-wrap:anywhere}.fighter .track{height:6px;margin-top:5px}.fighter small{font-size:11px}.fighter.dead{opacity:.5}.fighter.active{border-color:var(--accent)}.rules{margin-top:12px;font-size:13px}.rosterhint{font-size:12px;color:var(--muted)}@media(max-width:760px){.fighters{grid-template-columns:1fr}}
+</style>
+<body>
+<main class="shell">
+<header class="top"><div><div class="eyebrow">GAME DESIGN / COMBAT LAB</div><h1>战斗数值实验室</h1><p class="muted">编组角色，自定义技能与道具，模拟回合制战斗。</p></div><div class="toolbar"><span class="tag" id="autoStatus" role="status">自动保存已开启</span><label for="locale">界面语言</label><select id="locale" data-no-i18n aria-label="Interface language"><option value="en">English</option><option value="zh-CN">简体中文</option><option value="es">Español</option><option value="fr">Français</option><option value="ja">日本語</option></select></div></header>
+<div class="toolbar"><span class="muted">快速场景</span><button data-preset="duel">基础单挑</button><button data-preset="team">小队对战</button><button data-preset="boss">围攻首领</button><button id="reset">恢复默认</button></div>
+<section class="grid section">
+<div class="panel player"><div class="rosterhead"><h2 class="side"><i class="dot"></i>玩家队伍</h2><button id="addp">＋ 添加角色</button></div><div class="rosterhint" id="countp"></div><div id="rosterp"></div></div>
+<div class="panel enemy"><div class="rosterhead"><h2 class="side"><i class="dot"></i>敌方队伍</h2><button id="adde">＋ 添加角色</button></div><div class="rosterhint" id="counte"></div><div id="rostere"></div></div>
+</section>
+<style>
+dialog{color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:15px;width:min(660px,94vw);max-height:90vh;overflow:auto;padding:22px}dialog::backdrop{background:#080d15bb}textarea{font:inherit;color:var(--text);background:#111923;border:1px solid var(--line);border-radius:8px;padding:10px;width:100%;resize:vertical}.skillgrid,.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.skillcard,.effectrow,.equiprow{border:1px solid var(--line);border-radius:9px;padding:11px;background:#1d2733}.formgrid label{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:13px}.formgrid input,.formgrid select{width:100%;min-width:0}.skillcard p,.equiprow p{font-size:13px;color:var(--muted);margin-top:5px}.effectrow{margin-top:8px}.equiprow{margin-top:8px}.checks{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:8px}.checks label{font-size:13px;display:flex;align-items:center;gap:5px}.checks input{accent-color:var(--cyan)}.skillcard .actions{margin-top:7px}.skillcard button,.equiprow button{padding:4px 8px;font-size:13px}.hint{color:var(--muted);font-size:12px;margin:6px 0}.libhead{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}.libhead h2{margin:0}.status{overflow-wrap:anywhere}.skillgrid{margin-top:12px}@media(max-width:600px){.skillgrid,.formgrid{grid-template-columns:1fr}}
+</style>
+<section class="panel section">
+ <div class="libhead"><h2>技能与道具库</h2><button class="primary" id="newSkill">＋ 新建技能 / 道具</button></div>
+ <p class="hint">基础效果可组合。角色按技能库顺序尝试使用已装备的能力，条件不满足时普通攻击。</p>
+ <div id="library" class="skillgrid"></div>
+ <div class="actions"><button id="exportSkills">导出技能包</button><button id="importSkills">导入技能包</button><input type="file" id="skillFile" accept=".json,application/json" hidden></div>
+ <div id="skillStatus" class="status" role="status"></div>
+</section>
+<section class="panel section"><h2>角色技能配置</h2><p class="hint">勾选角色可使用的技能或道具。每个角色独立计算 MP、冷却和道具数量。</p><div class="grid"><div class="player" id="equipP"></div><div class="enemy" id="equipE"></div></div></section>
+<dialog id="editor">
+ <div class="libhead"><h2 id="editorTitle">新建技能</h2><button id="closeEditor">关闭</button></div>
+ <label for="description">描述技能效果</label>
+ <textarea id="description" rows="3" placeholder="例如：治疗术，恢复生命值最低的队友 35 点生命，冷却 3 回合，消耗 10 MP。"></textarea>
+ <div class="actions"><button id="parse">离线解析</button></div>
+ <p class="hint">离线规则支持常见伤害、治疗、护盾、增减属性、持续伤害和治疗。解析后请检查并补全表单。</p>
+ <div class="formgrid">
+ <label>名称<input id="skillName" type="text" maxlength="30"></label>
+ <label>类型<select id="skillType"><option value="skill">技能</option><option value="item">消耗品</option></select></label>
+ <label>目标<select id="target"><option value="enemy">单个敌人</option><option value="allEnemies">全体敌人</option><option value="self">自己</option><option value="ally">生命比例最低的队友（含自己）</option><option value="allAllies">全体队友</option></select></label>
+ <label>冷却（间隔回合）<input id="cooldown" type="number" min="0" max="20"></label>
+ <label>MP 消耗<input id="cost" type="number" min="0" max="200"></label>
+ <label>每场道具数量<input id="charges" type="number" min="1" max="20"></label>
+ <label>使用条件<select id="condition"><option value="always">无条件</option><option value="selfLow">自身生命比例低于阈值</option><option value="allyLow">最低队友生命比例低于阈值</option></select></label>
+ <label>生命阈值（%）<input id="threshold" type="number" min="1" max="100"></label>
+ </div>
+ <div class="libhead" style="margin-top:15px"><h3>效果（按顺序执行）</h3><button id="addEffect">＋ 添加效果</button></div>
+ <div id="effects"></div><p class="hint">伤害为固定伤害并受防御减免。治疗与护盾为固定数值。持续效果和属性变化按目标的行动次数计时。</p>
+ <div class="actions"><button class="primary" id="confirmSkill">保存到技能库</button></div>
+ <div id="editorStatus" class="status" role="status"></div>
+</dialog>
+
+<section class="panel section"><h2>实时战斗分析</h2><div class="metrics">
+<div class="metric player"><span>玩家队伍总生命</span><strong id="phpTotal"></strong><small>HP</small></div>
+<div class="metric enemy"><span>敌方队伍总生命</span><strong id="ehpTotal"></strong><small>HP</small></div>
+<div class="metric player"><span>预计结束回合</span><strong id="rounds"></strong><small>回合</small></div>
+<div class="metric enemy"><span>总行动次数</span><strong id="actions"></strong><small>次</small></div>
+</div><div class="result" id="result" aria-live="polite"></div>
+<details class="rules"><summary>查看战斗规则</summary><p class="muted">每回合玩家按列表顺序行动，随后敌方行动。倒下角色跳过行动。普通攻击优先选择第一位存活敌人，伤害为 max(1，攻击力 − 防御力)。每次行动按技能库顺序尝试已装备技能，检查条件、MP、冷却和道具数量。冷却表示使用后跳过的完整回合数。持续效果在目标行动开始时结算，持续时间按目标行动次数递减。护盾吸收伤害直至耗尽。战斗最多模拟 100 回合。</p></details>
+</section>
+<section class="panel section"><h2>队伍统计</h2>
+<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;text-align:right;font-size:13px">
+<thead class="muted"><tr><th style="text-align:left">队伍</th><th>有效伤害</th><th>有效治疗</th><th>消耗 MP</th><th>道具使用</th></tr></thead>
+<tbody><tr class="player"><th style="text-align:left;color:var(--cyan)">玩家</th><td id="pdamageReport"></td><td id="phealReport"></td><td id="pmpReport"></td><td id="pitemsReport"></td></tr>
+<tr class="enemy"><th style="text-align:left;color:var(--orange)">敌方</th><td id="edamageReport"></td><td id="ehealReport"></td><td id="empReport"></td><td id="eitemsReport"></td></tr></tbody>
+</table></div><p class="hint">伤害和治疗统计实际减少或恢复的 HP，护盾吸收量不计入伤害。</p></section>
+
+<div class="split section">
+<section class="panel"><h2>战斗演示</h2><div class="fighters" id="fighters"></div>
+<div class="actions"><button class="primary" id="play">开始模拟</button><button id="step">下一次攻击</button><button id="restart">重置演示</button></div><div class="log" id="log" role="log"></div>
+</section>
+<section class="panel"><h2>队伍生命值变化</h2><p class="muted"><small>预测轨迹 · 横轴为行动次数，纵轴为队伍剩余 HP</small></p>
+<svg id="chart" class="chart" viewBox="0 0 440 220" role="img" aria-label="双方队伍生命值变化图"></svg>
+<div class="legend"><span class="player"><i></i>玩家队伍</span><span class="enemy"><i></i>敌方队伍</span></div></section>
+</div>
+<section class="panel section"><h2>方案管理</h2><p class="muted">保存完整队伍配置，或通过 JSON 文件备份与分享。</p>
+<div class="savegrid section"><input type="text" id="name" maxlength="60" placeholder="方案名称"><button id="save">保存方案</button></div>
+<div class="savegrid" style="margin-top:10px"><select id="saves" aria-label="已保存方案"></select><button id="load">加载</button><button id="remove">删除</button></div>
+<div class="actions"><button id="export">导出当前方案 JSON</button><button id="import">导入 JSON</button><input type="file" id="file" accept=".json,application/json" hidden></div><div class="status" id="status" role="status"></div></section>
+<footer>模型用途为初期数值验证。最终战斗体验仍需结合实际游戏试玩。</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), clone=x=>JSON.parse(JSON.stringify(x));
+const fields=[['hp','生命值 HP',1,1000],['atk','攻击力 ATK',1,200],['def','防御力 DEF',0,200],['mp','法力值 MP',0,200]];
+const unit=(name,hp,atk,def,mp=60)=>({name,hp,atk,def,mp,skills:[]});
+const effect=(type,amount,turns=2,mode='flat')=>({type,amount,turns,mode});
+const skill=(id,name,type,target,effects,extra={})=>({id,name,type,target,effects,cooldown:0,cost:0,charges:1,condition:'always',threshold:40,...extra});
+const builtins=[
+ skill('heal','治疗术','skill','ally',[effect('heal',35)],{cooldown:2,cost:10,condition:'allyLow',threshold:65}),
+ skill('potion','治疗药水','item','self',[effect('heal',45)],{charges:2,condition:'selfLow',threshold:40}),
+ skill('strike','重击','skill','enemy',[effect('damage',150,2,'atk')],{cooldown:2,cost:8}),
+ skill('guard','护盾术','skill','self',[effect('shield',30)],{cooldown:3,cost:8}),
+ skill('poison','毒击','skill','enemy',[effect('damage',20),effect('dot',8,3)],{cooldown:3,cost:10}),
+ skill('regen','再生术','skill','ally',[effect('hot',10,3)],{cooldown:3,cost:10,condition:'allyLow',threshold:75}),
+ skill('rage','战斗怒吼','skill','self',[effect('atkBuff',8,3)],{cooldown:4,cost:8})
+];
+const presets={
+ duel:{p:[unit('战士',100,25,5)],e:[unit('哥布林',80,18,3)]},
+ team:{p:[unit('守卫',150,20,12),unit('游侠',85,32,3),unit('牧师',95,18,5)],e:[unit('兽人',130,24,8),unit('斥候',75,28,3),unit('斗士',100,22,5)]},
+ boss:{p:[unit('守卫',150,20,12),unit('游侠',85,32,3),unit('牧师',95,18,5)],e:[unit('岩甲首领',420,32,10)]}
+};
+presets.team.p[0].skills=['guard'];presets.team.p[1].skills=['strike'];presets.team.p[2].skills=['heal','regen'];
+presets.boss.p=clone(presets.team.p);
+const effectNames={damage:'伤害',heal:'治疗',shield:'护盾',dot:'持续伤害',hot:'持续治疗',atkBuff:'攻击增减',defBuff:'防御增减',drain:'吸血（上次伤害比例）'};
+const targets={enemy:'单个敌人',allEnemies:'全体敌人',self:'自己',ally:'最低生命队友',allAllies:'全体队友'};
+const conditions={always:'无条件',selfLow:'自身生命低于阈值',allyLow:'最低队友生命低于阈值'};
+const int=(v,min,max,fallback=min)=>Math.max(min,Math.min(max,Math.round(Number.isFinite(Number(v))?Number(v):fallback)));
+let cfg=clone(presets.team),library=clone(builtins),events=[],cursor=0,live,timer=null,editing=null,draft=[];
+const uid=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);
+function validateSkill(s){
+ if(!s||typeof s.name!=='string'||!s.name.trim()||!['skill','item'].includes(s.type)||!Object.hasOwn(targets,s.target)||!Object.hasOwn(conditions,s.condition)||!Array.isArray(s.effects)||!s.effects.length||s.effects.length>8)return null;
+ if(!s.effects.every(e=>e&&Object.hasOwn(effectNames,e.type)&&Number.isFinite(Number(e.amount))))return null;
+ return {id:typeof s.id==='string'&&s.id?s.id:uid(),name:s.name.trim().slice(0,30),type:s.type,target:s.target,
+  cooldown:int(s.cooldown,0,20),cost:int(s.cost,0,200),charges:int(s.charges,1,20),condition:s.condition,threshold:int(s.threshold,1,100,40),
+  effects:s.effects.map(e=>effect(e.type,int(e.amount,['atkBuff','defBuff'].includes(e.type)?-200:1,e.type==='drain'?100:1000),int(e.turns,1,10),e.mode==='atk'&&e.type==='damage'?'atk':'flat'))};
+}
+function normalizeTeam(x){
+ if(!x||!x.p||!x.e)return null;const out={};
+ for(const s of ['p','e']){
+  const arr=Array.isArray(x[s])?x[s]:[x[s]];if(!arr.length||arr.length>6)return null;
+  out[s]=[];
+  for(const [i,u] of arr.entries()){
+   if(!u||!['hp','atk','def'].every(k=>Number.isInteger(u[k])))return null;
+   const v=unit(String(u.name||((s==='p'?'玩家':'敌人')+' '+(i+1))).slice(0,30),100,25,5);
+   for(const [k,l,min,max] of fields)v[k]=int(u[k]??v[k],min,max);
+   v.skills=Array.isArray(u.skills)?u.skills.filter(z=>typeof z==='string').slice(0,30):[];out[s].push(v);
+  }
+ }
+ return out;
+}
+function roster(){
+ for(const s of ['p','e']){
+  const root=$('roster'+s);root.replaceChildren();$('count'+s).textContent=cfg[s].length+' / 6 名角色 · 列表靠前者优先行动并优先承伤';$('add'+s).disabled=cfg[s].length>=6;
+  cfg[s].forEach((u,i)=>{
+   const card=document.createElement('div');card.className='unit';const head=document.createElement('div');head.className='unithead';
+   const name=document.createElement('input');name.type='text';name.maxLength=30;name.value=u.name;name.dataset.sourceName=u.name;name.dataset.renderedName=u.name;name.setAttribute('aria-label','角色名称');
+   if(window.combatLocale)window.combatLocale.bindName(name,u.name);
+   name.oninput=()=>{u.name=name.value===name.dataset.renderedName?name.dataset.sourceName:(name.value.trim()||name.dataset.sourceName);queueAutoSave()};
+   name.onchange=()=>{if(name.value!==name.dataset.renderedName){u.name=name.value.trim()||'角色 '+(i+1);if(window.combatLocale)window.combatLocale.bindName(name,u.name);else{name.value=u.name;name.dataset.sourceName=name.dataset.renderedName=u.name}refresh()}};head.append(name);
+   for(const [label,disabled,fn] of [
+    ['↑',i===0,()=>{[cfg[s][i-1],cfg[s][i]]=[cfg[s][i],cfg[s][i-1]]}],
+    ['↓',i===cfg[s].length-1,()=>{[cfg[s][i+1],cfg[s][i]]=[cfg[s][i],cfg[s][i+1]]}],
+    ['移除',cfg[s].length===1,()=>cfg[s].splice(i,1)]
+   ]){const b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.onclick=()=>{fn();rebuild()};head.append(b)}
+   card.append(head);
+   for(const [k,label,min,max] of fields){
+    const row=document.createElement('div');row.className='stat';const line=document.createElement('div');line.className='statline';
+    const lab=document.createElement('label');lab.textContent=label;
+    const n=document.createElement('input');n.type='number';n.min=min;n.max=max;n.step=1;n.value=u[k];n.setAttribute('aria-label',label);
+    const r=document.createElement('input');r.type='range';r.min=min;r.max=max;r.step=1;r.value=u[k];r.setAttribute('aria-label',label);
+    const change=v=>{u[k]=int(v,min,max);n.value=r.value=u[k];refresh()};n.onchange=()=>change(n.value);r.oninput=()=>change(r.value);
+    line.append(lab,n);row.append(line,r);card.append(row);
+   }
+   root.append(card);
+  });
+ }
+}
+function equipment(){
+ for(const s of ['p','e']){
+  const root=$(s==='p'?'equipP':'equipE');root.replaceChildren();
+  cfg[s].forEach(u=>{
+   const row=document.createElement('div');row.className='equiprow';const title=document.createElement('h3');title.textContent=u.name;row.append(title);
+   const checks=document.createElement('div');checks.className='checks';
+   for(const sk of library){
+    const label=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=u.skills.includes(sk.id);
+    c.onchange=()=>{u.skills=c.checked?[...u.skills,sk.id]:u.skills.filter(id=>id!==sk.id);refresh()};
+    label.append(c,document.createTextNode(sk.name));checks.append(label);
+   }
+   row.append(checks);root.append(row);
+  });
+ }
+}
+function describe(sk){return targets[sk.target]+' · '+sk.effects.map(e=>effectNames[e.type]+' '+e.amount+(e.mode==='atk'?'% ATK':'')).join(' + ')+' · '+(sk.type==='item'?'数量 '+sk.charges:'冷却 '+sk.cooldown)+' · MP '+sk.cost}
+function renderLibrary(){
+ const root=$('library');root.replaceChildren();
+ for(const sk of library){
+  const card=document.createElement('div');card.className='skillcard';const h=document.createElement('h3');h.textContent=sk.name+' · '+(sk.type==='item'?'道具':'技能');
+  const p=document.createElement('p');p.textContent=describe(sk)+' · '+conditions[sk.condition];card.append(h,p);
+  const actions=document.createElement('div');actions.className='actions';
+  for(const [label,fn] of [['编辑',()=>openEditor(sk)],['↑ 优先',()=>{const i=library.indexOf(sk);if(i>0){[library[i-1],library[i]]=[library[i],library[i-1]];libraryChanged()}}],['删除',()=>{library=library.filter(x=>x.id!==sk.id);for(const s of ['p','e'])for(const u of cfg[s])u.skills=u.skills.filter(id=>id!==sk.id);libraryChanged()}]]){
+   const b=document.createElement('button');b.textContent=label;b.onclick=fn;actions.append(b);
+  }
+  card.append(actions);root.append(card);
+ }
+ if(!library.length)root.textContent='技能库为空，请新建或导入。';
+}
+function libraryChanged(){renderLibrary();equipment();refresh()}
+function rebuild(){roster();equipment();refresh()}
+function total(a){return a.reduce((x,y)=>x+y,0)}
+function simulate(){
+ const teams={};
+ const report={p:{damage:0,heal:0,mp:0,items:0},e:{damage:0,heal:0,mp:0,items:0}};
+ for(const s of ['p','e'])teams[s]=cfg[s].map(u=>({side:s,base:u,hp:u.hp,mp:u.mp,shield:0,status:[],ready:{},uses:{}}));
+ const out=[];let round=0;
+ const alive=s=>teams[s].filter(u=>u.hp>0);
+ const atk=u=>Math.max(1,u.base.atk+total(u.status.filter(x=>x.type==='atkBuff').map(x=>x.amount)));
+ const def=u=>Math.max(0,u.base.def+total(u.status.filter(x=>x.type==='defBuff').map(x=>x.amount)));
+ function hurt(t,n,armor=true,source=null){
+  let d=armor?Math.max(1,n-def(t)):Math.max(0,n);
+  const absorbed=Math.min(t.shield,d);t.shield-=absorbed;d-=absorbed;
+  const actual=Math.min(t.hp,d);t.hp-=actual;if(source)report[source.side].damage+=actual;return actual;
+ }
+ function heal(t,n,source=null){const a=Math.min(t.base.hp-t.hp,Math.max(0,n));t.hp+=a;if(source)report[source.side].heal+=a;return a}
+ function snap(s,i,lines){const resource=u=>({mp:u.mp,shield:u.shield,status:u.status.map(st=>effectNames[st.type])});out.push({round,side:s,actor:i,p:teams.p.map(u=>u.hp),e:teams.e.map(u=>u.hp),resources:{p:teams.p.map(resource),e:teams.e.map(resource)},detail:lines.join('；')})}
+ while(alive('p').length&&alive('e').length&&round<100){
+  round++;
+  for(const s of ['p','e']){
+   const other=s==='p'?'e':'p';
+   for(let i=0;i<teams[s].length;i++){
+    const u=teams[s][i];if(u.hp<=0||!alive(other).length)continue;
+    const lines=[u.base.name];const old=u.status.slice();
+    for(const st of old){
+     if(u.hp<=0)break;
+     if(st.type==='dot')lines.push('持续伤害 '+hurt(u,st.amount,false,st.source));
+     if(st.type==='hot')lines.push('持续治疗 '+heal(u,st.amount,st.source));
+    }
+    if(u.hp>0){
+     const allies=alive(s).slice().sort((a,b)=>a.hp/a.base.hp-b.hp/b.base.hp);
+     const enemy=alive(other);
+     const sk=library.find(k=>u.base.skills.includes(k.id)&&u.mp>=k.cost&&
+      (k.type==='item'?(u.uses[k.id]||0)<k.charges:(u.ready[k.id]||0)<=round)&&
+      (k.condition==='always'||(k.condition==='selfLow'?u.hp/u.base.hp:allies[0].hp/allies[0].base.hp)*100<k.threshold));
+     if(sk){
+      u.mp-=sk.cost;report[s].mp+=sk.cost;if(sk.type==='item'){u.uses[sk.id]=(u.uses[sk.id]||0)+1;report[s].items++}else u.ready[sk.id]=round+sk.cooldown+1;
+      lines.push('使用 '+sk.name);
+      const ts=sk.target==='self'?[u]:sk.target==='ally'?[allies[0]]:sk.target==='allAllies'?allies:sk.target==='allEnemies'?enemy:[enemy[0]];
+      const last=new Map();
+      for(const e of sk.effects){
+       if(e.type==='drain'){const d=total([...last.values()]);lines.push(u.base.name+' 吸血回复 '+heal(u,Math.floor(d*e.amount/100),u));continue}
+       for(const t of ts){
+       if(t.hp<=0)continue;
+       if(e.type==='damage'){const d=hurt(t,e.mode==='atk'?Math.floor(atk(u)*e.amount/100):e.amount,true,u);last.set(t,d);lines.push(t.base.name+' 受伤 '+d)}
+       else if(e.type==='heal')lines.push(t.base.name+' 治疗 '+heal(t,e.amount,u));
+       else if(e.type==='shield'){t.shield+=e.amount;lines.push(t.base.name+' 护盾 +'+e.amount)}
+       else {t.status.push({...e,left:e.turns,source:u});lines.push(t.base.name+' 获得'+effectNames[e.type])}
+       }
+      }
+     }else{const t=enemy[0];lines.push('攻击 '+t.base.name+'，造成 '+hurt(t,atk(u),true,u)+' 伤害')}
+    }else lines.push('倒下');
+    for(const st of old)st.left--;
+    u.status=u.status.filter(st=>st.left>0);
+    snap(s,i,lines);
+   }
+  }
+ }
+ return {events:out,report,limited:alive('p').length>0&&alive('e').length>0};
+}
+let limited=false;
+function stop(){if(timer!==null){clearInterval(timer);timer=null}$('play').textContent='开始模拟'}
+function resetDemo(){stop();cursor=0;live={p:cfg.p.map(u=>u.hp),e:cfg.e.map(u=>u.hp),resources:{p:cfg.p.map(u=>({mp:u.mp,shield:0,status:[]})),e:cfg.e.map(u=>({mp:u.mp,shield:0,status:[]}))}};$('log').replaceChildren();log('准备就绪，玩家队伍先行动。');renderFighters()}
+function log(t){const d=document.createElement('div');d.textContent=t;$('log').append(d);while($('log').children.length>120)$('log').firstChild.remove();$('log').scrollTop=$('log').scrollHeight}
+function renderFighters(){
+ const root=$('fighters');root.replaceChildren();
+ for(const s of ['p','e'])for(const [i,u] of cfg[s].entries()){
+  const d=document.createElement('div');d.className='fighter '+(s==='p'?'player':'enemy')+(live[s][i]===0?' dead':'');
+  const label=document.createElement('span');label.textContent=(s==='p'?'我方 · ':'敌方 · ')+u.name;
+  const small=document.createElement('small');const res=live.resources[s][i];small.textContent=live[s][i]+' / '+u.hp+' HP · '+res.mp+' MP'+(res.shield?' · 护盾 '+res.shield:'')+(res.status.length?' · '+res.status.join('、'):'');
+  const track=document.createElement('div');track.className='track';const fill=document.createElement('div');fill.className='fill';fill.style.width=live[s][i]/u.hp*100+'%';track.append(fill);d.append(label,document.createElement('br'),small,track);root.append(d);
+ }
+ $('step').disabled=cursor>=events.length;
+}
+function step(){
+ if(cursor>=events.length)return;const ev=events[cursor++];live={p:ev.p,e:ev.e,resources:ev.resources};log('第 '+ev.round+' 回合 · '+ev.detail);
+ if(cursor===events.length){stop();log(limited?'达到 100 回合上限，判定为未结束。':total(live.e)===0?'战斗结束 · 玩家获胜。':'战斗结束 · 敌方获胜。');$('play').textContent='重新模拟'}
+ renderFighters();
+}
+function refresh(){
+ const result=simulate();events=result.events;limited=result.limited;const last=events[events.length-1],win=total(last.e)===0;
+ $('phpTotal').textContent=total(cfg.p.map(u=>u.hp));$('ehpTotal').textContent=total(cfg.e.map(u=>u.hp));$('rounds').textContent=last.round;$('actions').textContent=events.length;
+ $('result').className='result'+(win?'':' loss');$('result').textContent=limited?'预测结果 · 100 回合内未结束。':'预测结果 · '+(win?'玩家队伍获胜，剩余 '+total(last.p):'敌方队伍获胜，剩余 '+total(last.e))+' HP。';
+ for(const s of ['p','e'])for(const k of ['damage','heal','mp','items'])$(s+k+'Report').textContent=result.report[s][k];
+ resetDemo();drawChart();queueAutoSave();
+}
+function drawChart(){
+ const p=total(cfg.p.map(u=>u.hp)),e=total(cfg.e.map(u=>u.hp)),max=Math.max(p,e),N=events.length,L=48,R=426,T=14,B=183;
+ const X=t=>L+(R-L)*t/N,Y=h=>B-(B-T)*h/max;let out='';
+ for(let i=0;i<=4;i++){let y=Y(max*i/4);out+='<line x1="'+L+'" y1="'+y+'" x2="'+R+'" y2="'+y+'" stroke="#344150"/><text x="41" y="'+(y+4)+'" text-anchor="end" fill="#9caec1" font-size="11">'+Math.round(max*i/4)+'</text>'}
+ for(const t of new Set(Array.from({length:5},(_,i)=>Math.round(N*i/4))))out+='<text x="'+X(t)+'" y="199" text-anchor="middle" fill="#9caec1" font-size="11">'+t+'</text>';
+ for(const s of ['p','e']){
+  const pts=[X(0)+','+Y(s==='p'?p:e)];events.forEach((ev,i)=>{if(N<=300||i%Math.ceil(N/300)===0||i===N-1)pts.push(X(i+1)+','+Y(total(ev[s])))});
+  out+='<polyline fill="none" stroke="'+(s==='p'?'#51ddc2':'#ffac70')+'" stroke-width="2.5" stroke-linejoin="round" points="'+pts.join(' ')+'"/>';
+ }
+ $('chart').innerHTML=out+'<text x="235" y="216" text-anchor="middle" fill="#9caec1" font-size="11">行动次数</text>';
+}
+$('play').onclick=()=>{if(timer!==null){stop();return}if(cursor>=events.length)resetDemo();step();if(cursor<events.length){$('play').textContent='暂停';timer=setInterval(step,420)}};
+$('step').onclick=()=>{stop();step()};$('restart').onclick=resetDemo;
+for(const s of ['p','e'])$('add'+s).onclick=()=>{if(cfg[s].length<6){cfg[s].push(unit((s==='p'?'玩家':'敌人')+' '+(cfg[s].length+1),100,25,5));rebuild()}};
+function apply(c){cfg=clone(c);rebuild()}
+document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>apply(presets[b.dataset.preset]));
+$('reset').onclick=()=>apply(presets.team);
+const option=(value,label)=>new Option(label,value);
+function fillSelect(el,entries,value){el.replaceChildren();for(const [k,v] of Object.entries(entries))el.add(option(k,v));el.value=value}
+function renderEffects(){
+ const root=$('effects');root.replaceChildren();
+ draft.forEach((e,i)=>{
+  const row=document.createElement('div');row.className='effectrow';
+  const grid=document.createElement('div');grid.className='formgrid';
+  const wrap=(label,el)=>{const l=document.createElement('label');l.textContent=label;l.append(el);grid.append(l)};
+  const type=document.createElement('select');fillSelect(type,effectNames,e.type);type.onchange=()=>{e.type=type.value;if(e.type!=='damage')e.mode='flat';renderEffects()};wrap('效果类型',type);
+  const amount=document.createElement('input');amount.type='number';amount.min=['atkBuff','defBuff'].includes(e.type)?-200:1;amount.max=e.type==='drain'?100:1000;amount.value=e.amount;
+  amount.onchange=()=>{e.amount=int(amount.value,Number(amount.min),Number(amount.max));amount.value=e.amount};wrap(e.type==='drain'?'吸血比例（%）':'数值',amount);
+  if(e.type==='damage'){
+   const mode=document.createElement('select');fillSelect(mode,{flat:'固定伤害',atk:'攻击力百分比'},e.mode);mode.onchange=()=>e.mode=mode.value;wrap('伤害计算',mode);
+  }
+  if(['dot','hot','atkBuff','defBuff'].includes(e.type)){
+   const turns=document.createElement('input');turns.type='number';turns.min=1;turns.max=10;turns.value=e.turns;turns.onchange=()=>{e.turns=int(turns.value,1,10);turns.value=e.turns};wrap('持续行动次数',turns);
+  }
+  const del=document.createElement('button');del.textContent='移除此效果';del.disabled=draft.length===1;del.onclick=()=>{draft.splice(i,1);renderEffects()};
+  row.append(grid,del);root.append(row);
+ });
+ $('addEffect').disabled=draft.length>=8;
+}
+function openEditor(sk=null){
+ editing=sk?sk.id:null;const v=sk||skill('','新技能','skill','enemy',[effect('damage',20)]);
+ $('editorTitle').textContent=sk?'编辑技能 / 道具':'新建技能 / 道具';
+ $('description').value='';$('editorStatus').textContent='';
+ for(const [id,val] of Object.entries({skillName:v.name,skillType:v.type,target:v.target,cooldown:v.cooldown,cost:v.cost,charges:v.charges,condition:v.condition,threshold:v.threshold}))$(id).value=val;
+ if(window.combatLocale)window.combatLocale.bindName($('skillName'),v.name);
+ draft=clone(v.effects);renderEffects();if(!$('editor').open)$('editor').showModal();
+}
+$('newSkill').onclick=()=>openEditor();$('closeEditor').onclick=()=>$('editor').close();
+$('addEffect').onclick=()=>{if(draft.length<8){draft.push(effect('heal',20));renderEffects()}};
+$('confirmSkill').onclick=()=>{
+ const nameInput=$('skillName'),name=nameInput.value===nameInput.dataset.renderedName?nameInput.dataset.sourceName:nameInput.value;
+ const v=validateSkill({id:editing||uid(),name,type:$('skillType').value,target:$('target').value,
+  cooldown:$('cooldown').value,cost:$('cost').value,charges:$('charges').value,condition:$('condition').value,threshold:$('threshold').value,effects:draft});
+ if(!v){$('editorStatus').textContent='请填写名称并检查效果。';return}
+ if(editing)library=library.map(x=>x.id===editing?v:x);else library.push(v);
+ $('editor').close();libraryChanged();$('skillStatus').textContent='已保存到技能库。';
+};
+function parseDescription(text){
+ const t=text.trim();if(!t)return null;
+ const effects=[];
+ const percent=t.match(/攻击力\s*(?:的|×|乘)?\s*(\d+)\s*[%％]/);
+ const dmg=t.match(/(?:造成|伤害|伤害值)\s*(\d+)\s*(?:点)?(?:伤害)?/);
+ const healing=t.match(/(?:恢复|回复|治疗|回血)\s*(?:生命值?|HP)?\s*(\d+)\s*(?:点)?/i)||t.match(/(?:恢复|回复|治疗)\s*(?:生命值?最低的队友|最低生命队友)\s*(\d+)\s*点?/);
+ const shield=t.match(/(?:护盾|吸收盾)\s*(\d+)\s*(?:点)?/);
+ const dot=t.match(/(?:中毒|灼烧|持续伤害)\s*(\d+)\s*(?:点)?/);
+ const hot=t.match(/(?:再生|持续治疗)\s*(\d+)\s*(?:点)?/);
+ const drain=t.match(/(?:吸血|伤害的|实际伤害)\s*(\d+)\s*[%％]/);
+ if(percent)effects.push(effect('damage',int(percent[1],1,1000),2,'atk'));else if(dmg)effects.push(effect('damage',int(dmg[1],1,1000)));
+ if(healing&&!drain)effects.push(effect('heal',int(healing[1],1,1000)));
+ if(shield)effects.push(effect('shield',int(shield[1],1,1000)));
+ const duration=t.match(/(?:持续|维持)\s*(\d+)\s*回合/);
+ if(dot)effects.push(effect('dot',int(dot[1],1,1000),int(duration?.[1]||3,1,10)));
+ if(hot)effects.push(effect('hot',int(hot[1],1,1000),int(duration?.[1]||3,1,10)));
+ if(drain&&effects.some(e=>e.type==='damage'))effects.push(effect('drain',int(drain[1],1,100)));
+ if(!effects.length)return null;
+ const cd=t.match(/冷却\s*(\d+)\s*回合/),mp=t.match(/(?:消耗|耗费)\s*(\d+)\s*MP/i),threshold=t.match(/(?:低于|小于)\s*(\d+)\s*[%％]/);
+ const name=t.match(/^([^，,。；;\s]{1,20})[，,。；;]/)?.[1]||'自定义技能';
+ const target=/全体敌|所有敌|敌方全体/.test(t)?'allEnemies':/全体队友|所有队友|全队/.test(t)?'allAllies':/最低|队友/.test(t)?'ally':/自己|自身/.test(t)?'self':effects[0].type==='heal'?'ally':'enemy';
+ return skill('',name,/药水|药剂|道具|药瓶/.test(t)?'item':'skill',target,effects,{cooldown:int(cd?.[1]||0,0,20),cost:int(mp?.[1]||0,0,200),condition:threshold?(/自身|自己/.test(t)?'selfLow':'allyLow'):'always',threshold:int(threshold?.[1]||40,1,100)});
+}
+$('parse').onclick=()=>{
+ const v=parseDescription($('description').value);
+ if(!v){$('editorStatus').textContent='未识别到带数字的效果。请用表单手动设置，例如“造成 30 点伤害”。';return}
+ for(const [id,val] of Object.entries({skillName:v.name,skillType:v.type,target:v.target,cooldown:v.cooldown,cost:v.cost,charges:v.charges,condition:v.condition,threshold:v.threshold}))$(id).value=val;
+ if(window.combatLocale)window.combatLocale.bindName($('skillName'),v.name);
+ draft=clone(v.effects);renderEffects();$('editorStatus').textContent='已填入识别到的字段。请核对目标、数值和条件，未识别的描述需手动补充。';
+};
+function download(name,data){
+ const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function readFile(input,handler){
+ input.onchange=async()=>{const f=input.files[0];if(!f)return;try{if(f.size>1000000)throw Error();handler(JSON.parse(await f.text()))}catch(e){$('status').textContent='导入失败，请检查 JSON 格式。';$('skillStatus').textContent='导入失败，请检查技能包格式和效果类型。'}input.value=''};
+}
+function parseLibrary(raw){
+ if(!Array.isArray(raw)||raw.length>100)throw Error();
+ const arr=raw.map(validateSkill);if(arr.some(x=>!x)||new Set(arr.map(x=>x.id)).size!==arr.length)throw Error();return arr;
+}
+$('exportSkills').onclick=()=>download('combat-skills.json',{version:3,skills:library});
+$('importSkills').onclick=()=>$('skillFile').click();
+readFile($('skillFile'),x=>{
+ const arr=parseLibrary(x.skills);for(const sk of arr){const i=library.findIndex(v=>v.id===sk.id);if(i>=0)library[i]=sk;else library.push(sk)}
+ libraryChanged();$('skillStatus').textContent='已导入 '+arr.length+' 个技能 / 道具。同 ID 的条目已更新。';
+});
+let saved=Object.create(null);const saveKey='combat-lab-v3';
+try{
+ const current=JSON.parse(localStorage.getItem(saveKey)||'null');
+ const legacy=JSON.parse(localStorage.getItem('combat-lab-v1')||'{}');
+ const source=current&&typeof current==='object'?current:legacy;
+ if(source&&typeof source==='object'&&!Array.isArray(source))for(const [n,v] of Object.entries(source))if(!['__proto__','constructor','prototype'].includes(n)&&v&&normalizeTeam(v.team||v))saved[n]=v;
+}catch(e){}
+function bundle(){return {version:3,team:cfg,skills:library}}
+function unpack(v){
+ const team=normalizeTeam(v.team||v.stats||v);if(!team)throw Error();
+ const lib=Array.isArray(v.skills)?parseLibrary(v.skills):clone(builtins);
+ const ids=new Set(lib.map(x=>x.id));for(const s of ['p','e'])for(const u of team[s])u.skills=u.skills.filter(id=>ids.has(id));
+ return {team,skills:lib};
+}
+function restore(v){const b=unpack(v);cfg=b.team;library=b.skills;renderLibrary();rebuild()}
+function list(){
+ const el=$('saves');el.replaceChildren();const names=Object.keys(saved);
+ if(!names.length){el.add(option('','暂无已保存方案'));el.disabled=true}else{el.disabled=false;for(const n of names)el.add(option(n,n))}
+ $('load').disabled=$('remove').disabled=!names.length;
+}
+function persist(){try{localStorage.setItem(saveKey,JSON.stringify(saved));return true}catch(e){return false}}
+$('save').onclick=()=>{
+ const n=$('name').value.trim();if(!n||['__proto__','constructor','prototype'].includes(n)){$('status').textContent='请填写有效的方案名称。';return}
+ saved[n]=clone(bundle());const ok=persist();list();$('saves').value=n;$('status').textContent=ok?'方案已保存。':'浏览器存储不可用，请导出 JSON。';
+};
+$('load').onclick=()=>{try{restore(saved[$('saves').value]);$('status').textContent='方案已加载。'}catch(e){$('status').textContent='方案无效。'}};
+$('remove').onclick=()=>{delete saved[$('saves').value];const ok=persist();list();$('status').textContent=ok?'方案已删除。':'已从本次会话删除。'};
+$('export').onclick=()=>download('combat-project.json',bundle());
+$('import').onclick=()=>$('file').click();
+readFile($('file'),x=>{restore(x);$('status').textContent='完整方案已导入。'});
+const autoKey='combat-lab-autosave-v1';
+let autoReady=false,autoDirty=false,autoTimer=null;
+function queueAutoSave(){
+ if(!autoReady)return;
+ autoDirty=true;clearTimeout(autoTimer);
+ $('autoStatus').textContent='正在自动保存…';
+ autoTimer=setTimeout(flushAutoSave,500);
+}
+function flushAutoSave(){
+ if(!autoDirty)return;
+ clearTimeout(autoTimer);autoTimer=null;
+ try{
+  localStorage.setItem(autoKey,JSON.stringify(bundle()));
+  autoDirty=false;$('autoStatus').textContent='已自动保存';
+ }catch(e){$('autoStatus').textContent='自动保存失败，请导出 JSON。'}
+}
+try{
+ const raw=localStorage.getItem(autoKey);
+ if(raw){
+  const draft=JSON.parse(raw);
+  if(!draft||draft.version!==3||!Array.isArray(draft.skills)||!draft.team)throw Error();
+  const restored=unpack(draft);cfg=restored.team;library=restored.skills;
+  $('autoStatus').textContent='已恢复自动保存的工作区';
+ }
+}catch(e){$('autoStatus').textContent='无法恢复自动保存，请检查浏览器存储。'}
+list();renderLibrary();rebuild();autoReady=true;
+window.addEventListener('pagehide',flushAutoSave);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushAutoSave()});
+
+</script>
+<script>
+(()=>{
+const rows=`
+自动保存已开启¦Autosave on¦Guardado automático activo¦Enregistrement auto activé¦自動保存オン
+正在自动保存…¦Autosaving…¦Guardando…¦Enregistrement…¦自動保存中…
+已自动保存¦Autosaved¦Guardado automáticamente¦Enregistré automatiquement¦自動保存済み
+已恢复自动保存的工作区¦Autosaved workspace restored¦Espacio restaurado¦Espace restauré¦自動保存を復元しました
+自动保存失败，请导出 JSON。¦Autosave failed. Export JSON to keep your work.¦Falló el guardado automático. Exporta JSON.¦Échec de l’enregistrement auto. Exportez le JSON.¦自動保存に失敗しました。JSONを出力してください。
+无法恢复自动保存，请检查浏览器存储。¦Could not restore autosave. Check browser storage.¦No se pudo restaurar. Revisa el almacenamiento.¦Restauration impossible. Vérifiez le stockage.¦自動保存を復元できません。ブラウザーの保存設定を確認してください。
+战斗数值实验室¦Combat Balance Lab¦Laboratorio de combate¦Laboratoire de combat¦戦闘バランスラボ
+编组角色，自定义技能与道具，模拟回合制战斗。¦Build teams, customize abilities and items, and simulate turn-based combat.¦Crea equipos, personaliza habilidades y objetos y simula combates por turnos.¦Composez des équipes, personnalisez les capacités et objets, puis simulez des combats au tour par tour.¦チームを編成し、スキルやアイテムを設定してターン制戦闘を試せます。
+本地运行 · v3.1¦Local · v3.1¦Local · v3.1¦Local · v3.1¦ローカル · v3.1
+界面语言¦Interface language¦Idioma de la interfaz¦Langue de l’interface¦表示言語
+快速场景¦Quick scenarios¦Escenarios rápidos¦Scénarios rapides¦プリセット
+基础单挑¦Basic duel¦Duelo básico¦Duel de base¦基本の一騎打ち
+小队对战¦Team battle¦Batalla de equipos¦Combat d’équipes¦チーム戦
+围攻首领¦Boss raid¦Asalto al jefe¦Assaut du boss¦ボス戦
+恢复默认¦Reset defaults¦Restaurar valores¦Rétablir¦初期設定に戻す
+玩家队伍¦Player team¦Equipo del jugador¦Équipe du joueur¦味方チーム
+敌方队伍¦Enemy team¦Equipo enemigo¦Équipe ennemie¦敵チーム
+＋ 添加角色¦＋ Add character¦＋ Añadir personaje¦＋ Ajouter un personnage¦＋ キャラクター追加
+技能与道具库¦Abilities & items¦Habilidades y objetos¦Capacités et objets¦スキル・アイテム一覧
+＋ 新建技能 / 道具¦＋ New ability / item¦＋ Nueva habilidad / objeto¦＋ Nouvelle capacité / objet¦＋ スキル・アイテム作成
+基础效果可组合。角色按技能库顺序尝试使用已装备的能力，条件不满足时普通攻击。¦Combine basic effects. Characters try equipped abilities in library order, then use a basic attack if none apply.¦Combina efectos básicos. Los personajes prueban las habilidades equipadas en el orden de la lista y, si ninguna se aplica, atacan.¦Combinez les effets de base. Les personnages essaient les capacités équipées dans l’ordre, puis attaquent si aucune ne convient.¦基本効果を組み合わせます。装備した能力を一覧順に試し、使えなければ通常攻撃します。
+导出技能包¦Export abilities¦Exportar habilidades¦Exporter les capacités¦スキルを出力
+导入技能包¦Import abilities¦Importar habilidades¦Importer les capacités¦スキルを読み込む
+角色技能配置¦Character loadouts¦Configuración de personajes¦Équipement des personnages¦キャラクター装備
+勾选角色可使用的技能或道具。每个角色独立计算 MP、冷却和道具数量。¦Select abilities and items for each character. MP, cooldowns and item charges are tracked individually.¦Selecciona habilidades y objetos para cada personaje. El MP, la recarga y las cargas son individuales.¦Sélectionnez les capacités et objets de chaque personnage. Les MP, délais et charges sont individuels.¦各キャラクターに使用可能な能力を選択します。MP、再使用待機、アイテム数は個別に管理します。
+新建技能¦New ability¦Nueva habilidad¦Nouvelle capacité¦新しいスキル
+编辑技能 / 道具¦Edit ability / item¦Editar habilidad / objeto¦Modifier capacité / objet¦スキル・アイテム編集
+新建技能 / 道具¦New ability / item¦Nueva habilidad / objeto¦Nouvelle capacité / objet¦スキル・アイテム作成
+关闭¦Close¦Cerrar¦Fermer¦閉じる
+用中文描述效果¦Describe the effect in your language¦Describe el efecto en tu idioma¦Décrivez l’effet dans votre langue¦効果を文章で説明
+例如：治疗术，恢复生命值最低的队友 35 点生命，冷却 3 回合，消耗 10 MP。¦Example: Heal the lowest-health ally for 35 HP. Cooldown 3 turns, costs 10 MP.¦Ejemplo: Cura 35 HP al aliado con menos vida. Recarga de 3 turnos, coste de 10 MP.¦Exemple : soigne de 35 PV l’allié le plus blessé. Recharge de 3 tours, coût de 10 MP.¦例：最もHPの低い味方を35回復。再使用まで3ターン、消費MP10。
+离线解析¦Parse description¦Interpretar descripción¦Analyser la description¦説明を解析
+离线规则支持常见伤害、治疗、护盾、增减属性、持续伤害和治疗。解析后请检查并补全表单。¦Offline rules recognize common damage, healing, shields, stat changes and periodic effects. Review and complete the form after parsing.¦Las reglas locales reconocen daño, curación, escudos, cambios de atributos y efectos periódicos. Revisa el formulario.¦Les règles locales reconnaissent dégâts, soins, boucliers, modifications de statistiques et effets périodiques. Vérifiez le formulaire.¦オフライン解析は一般的なダメージ、回復、シールド、能力変化、継続効果に対応します。解析後に確認してください。
+名称¦Name¦Nombre¦Nom¦名前
+类型¦Type¦Tipo¦Type¦種類
+技能¦Ability¦Habilidad¦Capacité¦スキル
+消耗品¦Consumable¦Consumible¦Consommable¦消耗品
+目标¦Target¦Objetivo¦Cible¦対象
+单个敌人¦One enemy¦Un enemigo¦Un ennemi¦敵単体
+全体敌人¦All enemies¦Todos los enemigos¦Tous les ennemis¦敵全体
+自己¦Self¦Propio personaje¦Soi-même¦自分
+生命比例最低的队友（含自己）¦Ally with lowest HP ratio (including self)¦Aliado con menor proporción de HP (incluido el usuario)¦Allié au plus faible pourcentage de PV (soi inclus)¦HP割合が最も低い味方（自分を含む）
+全体队友¦All allies¦Todos los aliados¦Tous les alliés¦味方全体
+冷却（间隔回合）¦Cooldown (full turns)¦Recarga (turnos completos)¦Recharge (tours complets)¦再使用待機（ターン）
+MP 消耗¦MP cost¦Coste de MP¦Coût en MP¦消費MP
+每场道具数量¦Item charges per battle¦Cargas por combate¦Charges par combat¦戦闘ごとの使用回数
+使用条件¦Use condition¦Condición de uso¦Condition d’utilisation¦使用条件
+无条件¦Always¦Siempre¦Toujours¦条件なし
+自身生命比例低于阈值¦Own HP ratio below threshold¦HP propio bajo el umbral¦PV propres sous le seuil¦自身のHP割合が閾値未満
+最低队友生命比例低于阈值¦Lowest ally HP ratio below threshold¦HP del aliado mínimo bajo el umbral¦PV de l’allié le plus blessé sous le seuil¦味方の最低HP割合が閾値未満
+生命阈值（%）¦HP threshold (%)¦Umbral de HP (%)¦Seuil de PV (%)¦HP閾値（%）
+效果（按顺序执行）¦Effects (in order)¦Efectos (en orden)¦Effets (dans l’ordre)¦効果（実行順）
+＋ 添加效果¦＋ Add effect¦＋ Añadir efecto¦＋ Ajouter un effet¦＋ 効果追加
+伤害为固定伤害并受防御减免。治疗与护盾为固定数值。持续效果和属性变化按目标的行动次数计时。¦Flat damage is reduced by defense. Healing and shields use flat amounts. Duration is measured in target turns.¦La defensa reduce el daño fijo. La curación y los escudos son valores fijos. La duración se mide en turnos del objetivo.¦La défense réduit les dégâts fixes. Soins et boucliers sont fixes. La durée se mesure en actions de la cible.¦固定ダメージは防御で軽減されます。回復とシールドは固定値です。継続時間は対象の行動回数で数えます。
+保存到技能库¦Save to library¦Guardar en la biblioteca¦Enregistrer dans la bibliothèque¦一覧に保存
+实时战斗分析¦Live combat analysis¦Análisis de combate¦Analyse du combat¦戦闘分析
+玩家队伍总生命¦Player team total HP¦HP total del jugador¦PV totaux du joueur¦味方の合計HP
+敌方队伍总生命¦Enemy team total HP¦HP total enemigo¦PV totaux ennemis¦敵の合計HP
+预计结束回合¦Ending round¦Ronda final¦Tour de fin¦終了ターン
+总行动次数¦Total actions¦Acciones totales¦Actions totales¦総行動回数
+回合¦Rounds¦Rondas¦Tours¦ターン
+次¦Actions¦Acciones¦Actions¦回
+查看战斗规则¦Combat rules¦Reglas de combate¦Règles du combat¦戦闘ルール
+每回合玩家按列表顺序行动，随后敌方行动。倒下角色跳过行动。普通攻击优先选择第一位存活敌人，伤害为 max(1，攻击力 − 防御力)。每次行动按技能库顺序尝试已装备技能，检查条件、MP、冷却和道具数量。冷却表示使用后跳过的完整回合数。持续效果在目标行动开始时结算，持续时间按目标行动次数递减。护盾吸收伤害直至耗尽。战斗最多模拟 100 回合。¦Each round, players act in list order, followed by enemies. Fallen characters skip turns. Basic attacks target the first living enemy and deal max(1, ATK − DEF). Abilities are tried in library order if conditions, MP, cooldown and charges allow. Cooldown counts full rounds skipped after use. Periodic effects tick at the start of target turns. Shields absorb damage until depleted. Simulation ends after 100 rounds.¦En cada ronda actúan primero los jugadores en orden y luego los enemigos. Los caídos no actúan. El ataque básico elige al primer enemigo vivo y causa max(1, ATK − DEF). Las habilidades se prueban en orden según condiciones, MP, recarga y cargas. La recarga cuenta rondas completas sin usarla. Los efectos periódicos se aplican al inicio del turno del objetivo. Los escudos absorben daño hasta agotarse. Límite de 100 rondas.¦À chaque tour, les joueurs agissent dans l’ordre, puis les ennemis. Les personnages vaincus passent leur tour. L’attaque cible le premier ennemi vivant et inflige max(1, ATK − DEF). Les capacités sont essayées dans l’ordre selon les conditions, MP, délais et charges. Le délai compte les tours complets après usage. Les effets périodiques s’appliquent au début de l’action de la cible. Les boucliers absorbent les dégâts jusqu’à épuisement. Limite de 100 tours.¦各ラウンドは味方、敵の順に一覧順で行動します。倒れたキャラクターは行動しません。通常攻撃は最初の生存敵を狙い、max(1, ATK − DEF) のダメージを与えます。スキルは条件、MP、待機時間、残数を確認して一覧順に使用します。待機時間は使用後の完全なラウンド数です。継続効果は対象の行動開始時に発生します。シールドは尽きるまでダメージを吸収します。上限は100ラウンドです。
+队伍统计¦Team statistics¦Estadísticas del equipo¦Statistiques d’équipe¦チーム統計
+队伍¦Team¦Equipo¦Équipe¦チーム
+有效伤害¦Effective damage¦Daño efectivo¦Dégâts effectifs¦実ダメージ
+有效治疗¦Effective healing¦Curación efectiva¦Soins effectifs¦実回復量
+消耗 MP¦MP spent¦MP gastado¦MP dépensés¦消費MP
+道具使用¦Items used¦Objetos usados¦Objets utilisés¦アイテム使用数
+玩家¦Player¦Jugador¦Joueur¦味方
+敌方¦Enemy¦Enemigo¦Ennemi¦敵
+伤害和治疗统计实际减少或恢复的 HP，护盾吸收量不计入伤害。¦Damage and healing count actual HP lost or restored. Shield absorption is excluded.¦El daño y la curación cuentan los HP realmente perdidos o recuperados. Se excluye la absorción de escudos.¦Les dégâts et soins comptent les PV réellement perdus ou rendus. Les boucliers absorbés sont exclus.¦実際に減少・回復したHPを集計します。シールド吸収分は含みません。
+战斗演示¦Battle playback¦Reproducción de combate¦Lecture du combat¦戦闘再生
+开始模拟¦Start simulation¦Iniciar simulación¦Lancer la simulation¦シミュレーション開始
+下一次攻击¦Next action¦Siguiente acción¦Action suivante¦次の行動
+重置演示¦Reset playback¦Reiniciar reproducción¦Réinitialiser la lecture¦再生をリセット
+队伍生命值变化¦Team HP over time¦Evolución de HP del equipo¦Évolution des PV d’équipe¦チームHP推移
+预测轨迹 · 横轴为行动次数，纵轴为队伍剩余 HP¦Predicted trajectory · Actions on X, remaining team HP on Y¦Trayectoria prevista · Acciones en X, HP restante en Y¦Trajectoire prévue · Actions en X, PV restants en Y¦予測推移 · 横軸は行動回数、縦軸は残りHP
+双方队伍生命值变化图¦Team HP chart¦Gráfico de HP del equipo¦Graphique des PV d’équipe¦チームHPグラフ
+行动次数¦Actions¦Acciones¦Actions¦行動回数
+方案管理¦Scenario management¦Gestión de escenarios¦Gestion des scénarios¦設定管理
+保存完整队伍配置，或通过 JSON 文件备份与分享。¦Save team configurations or back up and share them as JSON files.¦Guarda configuraciones o haz copias y compártelas en JSON.¦Enregistrez les configurations ou partagez-les au format JSON.¦チーム設定を保存し、JSONでバックアップや共有ができます。
+方案名称¦Scenario name¦Nombre del escenario¦Nom du scénario¦設定名
+保存方案¦Save scenario¦Guardar escenario¦Enregistrer le scénario¦設定を保存
+已保存方案¦Saved scenarios¦Escenarios guardados¦Scénarios enregistrés¦保存済み設定
+加载¦Load¦Cargar¦Charger¦読み込む
+删除¦Delete¦Eliminar¦Supprimer¦削除
+导出当前方案 JSON¦Export scenario JSON¦Exportar escenario JSON¦Exporter le scénario JSON¦設定をJSON出力
+导入 JSON¦Import JSON¦Importar JSON¦Importer JSON¦JSONを読み込む
+模型用途为初期数值验证。最终战斗体验仍需结合实际游戏试玩。¦Use this model for early balance checks. Playtest the actual game to validate the final experience.¦Usa este modelo para comprobar el equilibrio inicial. Valida la experiencia final jugando al juego.¦Ce modèle sert aux premières vérifications d’équilibrage. Validez l’expérience finale en jouant au jeu.¦初期バランスの確認に利用してください。最終的な体験は実際のゲームで検証してください。
+`;
+const langs=['en','es','fr','ja'],dict=new Map();
+for(const line of rows.trim().split('\n')){const [key,...values]=line.split('¦');if(values.length===4)dict.set(key,values)}
+const extra=`
+生命值 HP¦Health HP¦Vida HP¦Santé PV¦生命力 HP
+攻击力 ATK¦Attack ATK¦Ataque ATK¦Attaque ATQ¦攻撃力 ATK
+防御力 DEF¦Defense DEF¦Defensa DEF¦Défense DÉF¦防御力 DEF
+法力值 MP¦Mana MP¦Maná MP¦Mana MP¦マナ MP
+伤害¦Damage¦Daño¦Dégâts¦ダメージ
+治疗¦Healing¦Curación¦Soins¦回復
+护盾¦Shield¦Escudo¦Bouclier¦シールド
+持续伤害¦Damage over time¦Daño periódico¦Dégâts périodiques¦継続ダメージ
+持续治疗¦Healing over time¦Curación periódica¦Soins périodiques¦継続回復
+攻击增减¦Attack modifier¦Modificador de ataque¦Modificateur d’attaque¦攻撃力変化
+防御增减¦Defense modifier¦Modificador de defensa¦Modificateur de défense¦防御力変化
+吸血（上次伤害比例）¦Lifesteal (% of previous damage)¦Robo de vida (% del daño anterior)¦Vol de vie (% des derniers dégâts)¦吸血（直前のダメージ割合）
+最低生命队友¦Lowest-health ally¦Aliado con menos vida¦Allié le plus blessé¦HPが最も低い味方
+无条件¦Always¦Siempre¦Toujours¦条件なし
+角色名称¦Character name¦Nombre del personaje¦Nom du personnage¦キャラクター名
+角色¦Character¦Personaje¦Personnage¦キャラクター
+玩家¦Player¦Jugador¦Joueur¦味方
+敌人¦Enemy¦Enemigo¦Ennemi¦敵
+移除¦Remove¦Quitar¦Retirer¦取り除く
+道具¦Item¦Objeto¦Objet¦アイテム
+技能¦Ability¦Habilidad¦Capacité¦スキル
+编辑¦Edit¦Editar¦Modifier¦編集
+↑ 优先¦↑ Prioritize¦↑ Priorizar¦↑ Prioriser¦↑ 優先
+技能库为空，请新建或导入。¦The library is empty. Create or import abilities.¦La biblioteca está vacía. Crea o importa habilidades.¦La bibliothèque est vide. Créez ou importez des capacités.¦一覧は空です。作成または読み込んでください。
+伤害计算¦Damage calculation¦Cálculo de daño¦Calcul des dégâts¦ダメージ計算
+效果类型¦Effect type¦Tipo de efecto¦Type d’effet¦効果の種類
+吸血比例（%）¦Lifesteal (%)¦Robo de vida (%)¦Vol de vie (%)¦吸血割合（%）
+数值¦Amount¦Cantidad¦Valeur¦数値
+固定伤害¦Flat damage¦Daño fijo¦Dégâts fixes¦固定ダメージ
+攻击力百分比¦Attack percentage¦Porcentaje de ataque¦Pourcentage d’attaque¦攻撃力の割合
+持续行动次数¦Duration in actions¦Duración en acciones¦Durée en actions¦継続行動回数
+移除此效果¦Remove effect¦Quitar efecto¦Retirer l’effet¦効果を削除
+请填写名称并检查效果。¦Enter a name and check the effects.¦Escribe un nombre y revisa los efectos.¦Saisissez un nom et vérifiez les effets.¦名前と効果を確認してください。
+已保存到技能库。¦Saved to the library.¦Guardado en la biblioteca.¦Enregistré dans la bibliothèque.¦一覧に保存しました。
+自定义技能¦Custom ability¦Habilidad personalizada¦Capacité personnalisée¦カスタムスキル
+未识别到带数字的效果。请用表单手动设置，例如“造成 30 点伤害”。¦No numeric effect recognized. Use the form, or try “Deal 30 damage”.¦No se reconoció ningún efecto numérico. Usa el formulario o prueba «Causa 30 de daño».¦Aucun effet chiffré reconnu. Utilisez le formulaire ou essayez « Inflige 30 dégâts ».¦数値付きの効果を認識できません。フォームで設定してください。
+已填入识别到的字段。请核对目标、数值和条件，未识别的描述需手动补充。¦Recognized fields were filled in. Check targets, values and conditions, and complete any missing fields.¦Se rellenaron los campos reconocidos. Revisa objetivos, valores y condiciones y completa lo que falte.¦Les champs reconnus sont remplis. Vérifiez les cibles, valeurs et conditions et complétez le reste.¦認識した項目を入力しました。対象、数値、条件を確認し、不足分を補ってください。
+导入失败，请检查 JSON 格式。¦Import failed. Check the JSON format.¦Falló la importación. Revisa el formato JSON.¦Échec de l’importation. Vérifiez le format JSON.¦読み込みに失敗しました。JSON形式を確認してください。
+导入失败，请检查技能包格式和效果类型。¦Import failed. Check the ability pack and effect types.¦Falló la importación. Revisa el paquete y los tipos de efecto.¦Échec de l’importation. Vérifiez le paquet et les types d’effets.¦読み込みに失敗しました。形式と効果の種類を確認してください。
+暂无已保存方案¦No saved scenarios¦Sin escenarios guardados¦Aucun scénario enregistré¦保存済み設定なし
+请填写有效的方案名称。¦Enter a valid scenario name.¦Escribe un nombre válido.¦Saisissez un nom valide.¦有効な設定名を入力してください。
+方案已保存。¦Scenario saved.¦Escenario guardado.¦Scénario enregistré.¦設定を保存しました。
+浏览器存储不可用，请导出 JSON。¦Browser storage is unavailable. Export JSON instead.¦El almacenamiento no está disponible. Exporta JSON.¦Stockage indisponible. Exportez le JSON.¦ブラウザー保存を利用できません。JSONを出力してください。
+方案已加载。¦Scenario loaded.¦Escenario cargado.¦Scénario chargé.¦設定を読み込みました。
+方案无效。¦Invalid scenario.¦Escenario no válido.¦Scénario invalide.¦無効な設定です。
+方案已删除。¦Scenario deleted.¦Escenario eliminado.¦Scénario supprimé.¦設定を削除しました。
+已从本次会话删除。¦Removed from this session.¦Eliminado de esta sesión.¦Retiré de cette session.¦このセッションから削除しました。
+完整方案已导入。¦Full scenario imported.¦Escenario importado.¦Scénario importé.¦設定を読み込みました。
+准备就绪，玩家队伍先行动。¦Ready. The player team acts first.¦Listo. El equipo del jugador actúa primero.¦Prêt. L’équipe du joueur agit en premier.¦準備完了。味方から行動します。
+暂停¦Pause¦Pausar¦Pause¦一時停止
+重新模拟¦Replay¦Repetir¦Rejouer¦再実行
+倒下¦Fell¦Cayó¦Est tombé¦戦闘不能
+达到 100 回合上限，判定为未结束。¦Round limit reached. Battle unfinished.¦Límite de rondas alcanzado. Batalla inconclusa.¦Limite de tours atteinte. Combat inachevé.¦上限ターンに到達。戦闘は未終了です。
+战斗结束 · 玩家获胜。¦Battle finished · Player team wins.¦Fin de batalla · Gana el jugador.¦Combat terminé · Victoire du joueur.¦戦闘終了 · 味方の勝利。
+战斗结束 · 敌方获胜。¦Battle finished · Enemy team wins.¦Fin de batalla · Gana el enemigo.¦Combat terminé · Victoire ennemie.¦戦闘終了 · 敵の勝利。
+预测结果 · 100 回合内未结束。¦Prediction · Unfinished after 100 rounds.¦Predicción · Inconclusa tras 100 rondas.¦Prévision · Inachevé après 100 tours.¦予測結果 · 100ターンで未終了。
+我方 · ¦Player · ¦Jugador · ¦Joueur · ¦味方 · 
+敌方 · ¦Enemy · ¦Enemigo · ¦Ennemi · ¦敵 · 
+战士¦Warrior¦Guerrero¦Guerrier¦戦士
+哥布林¦Goblin¦Goblin¦Gobelin¦ゴブリン
+守卫¦Guardian¦Guardián¦Gardien¦守護者
+游侠¦Ranger¦Explorador¦Rôdeur¦レンジャー
+牧师¦Cleric¦Clérigo¦Clerc¦僧侶
+兽人¦Orc¦Orco¦Orc¦オーク
+斥候¦Scout¦Explorador de avanzada¦Éclaireur¦斥候
+斗士¦Fighter¦Luchador¦Combattant¦闘士
+岩甲首领¦Stonehide Boss¦Jefe de piel pétrea¦Boss à peau de pierre¦岩鎧のボス
+治疗术¦Healing Spell¦Hechizo de curación¦Sort de soin¦回復術
+治疗药水¦Healing Potion¦Poción de curación¦Potion de soin¦回復薬
+重击¦Heavy Strike¦Golpe fuerte¦Frappe lourde¦強打
+护盾术¦Shield Spell¦Hechizo de escudo¦Sort de bouclier¦シールド術
+毒击¦Poison Strike¦Golpe venenoso¦Frappe empoisonnée¦毒撃
+再生术¦Regeneration¦Regeneración¦Régénération¦再生術
+战斗怒吼¦Battle Cry¦Grito de batalla¦Cri de guerre¦戦いの雄叫び
+`;
+for(const line of extra.trim().split('\n')){const [key,...values]=line.split('¦');if(values.length===4)dict.set(key,values)}
+for(const [key,...values] of `
+数量¦Charges¦Cargas¦Charges¦数量
+冷却¦Cooldown¦Recarga¦Recharge¦再使用待機
+攻击¦Attack¦Ataque¦Attaque¦攻撃
+吸血回复¦Lifesteal healing¦Curación por robo¦Soins par vol de vie¦吸血回復
+受伤¦Damage taken¦Daño recibido¦Dégâts reçus¦被ダメージ
+获得¦Gained¦Obtuvo¦Obtient¦獲得
+使用¦Used¦Usó¦Utilise¦使用
+界面语言¦Interface language¦Idioma de la interfaz¦Langue de l’interface¦表示言語
+`.trim().split('\n').map(line=>line.split('¦')))if(values.length===4)dict.set(key,values);
+dict.set('描述技能效果',dict.get('用中文描述效果'));
+let lang='en';
+const supported=['en','zh-CN','es','fr','ja'];
+const formats=[
+ [/^(\d+) \/ 6 名角色 · 列表靠前者优先行动并优先承伤$/, ['{0} / 6 characters · Earlier characters act and take hits first','{0} / 6 personajes · Los primeros actúan y reciben golpes antes','{0} / 6 personnages · Les premiers agissent et sont ciblés en premier','{0} / 6 人 · 上のキャラクターから行動・被弾']],
+ [/^(玩家|敌人|角色) (\d+)$/,null],
+ [/^预测结果 · 玩家队伍获胜，剩余 (\d+) HP。$/,['Prediction · Player team wins with {0} HP left.','Predicción · Gana el jugador con {0} HP.','Prévision · Victoire du joueur avec {0} PV restants.','予測 · 味方の勝利、残りHP {0}。']],
+ [/^预测结果 · 敌方队伍获胜，剩余 (\d+) HP。$/,['Prediction · Enemy team wins with {0} HP left.','Predicción · Gana el enemigo con {0} HP.','Prévision · Victoire ennemie avec {0} PV restants.','予測 · 敵の勝利、残りHP {0}。']],
+ [/^已导入 (\d+) 个技能 \/ 道具。同 ID 的条目已更新。$/,['Imported {0} abilities/items. Matching IDs were updated.','Se importaron {0} habilidades/objetos. Se actualizaron los ID coincidentes.','{0} capacités/objets importés. Les identifiants identiques ont été mis à jour.','{0}件を読み込みました。同じIDは更新されました。']],
+ [/^第 (\d+) 回合 · ([\s\S]*)$/,['Round {0} · {1}','Ronda {0} · {1}','Tour {0} · {1}','第{0}ターン · {1}']],
+ [/^使用 (.*)$/,['Used {0}','Usó {0}','Utilise {0}','{0}を使用']],
+ [/^(.*) 受伤 (\d+)$/,['{0} took {1} damage','{0} recibió {1} de daño','{0} subit {1} dégâts','{0}に{1}ダメージ']],
+ [/^(.*) 治疗 (\d+)$/,['{0} healed for {1}','{0} recuperó {1} HP','{0} récupère {1} PV','{0}が{1}回復']],
+ [/^(.*) 护盾 \+(\d+)$/,['{0} gained {1} shield','{0} ganó {1} de escudo','{0} gagne {1} de bouclier','{0}にシールド+{1}']],
+ [/^(.*) 吸血回复 (\d+)$/,['{0} drained {1} HP','{0} robó {1} HP','{0} vole {1} PV','{0}が{1}吸血回復']],
+ [/^(.*) 获得(.*)$/,['{0} gained {1}','{0} obtuvo {1}','{0} reçoit {1}','{0}に{1}付与']],
+ [/^攻击 (.*)，造成 (\d+) 伤害$/,['Attacked {0} for {1} damage','Atacó a {0} por {1} de daño','Attaque {0} pour {1} dégâts','{0}を攻撃、{1}ダメージ']],
+ [/^持续伤害 (\d+)$/,['Damage over time: {0}','Daño periódico: {0}','Dégâts périodiques : {0}','継続ダメージ {0}']],
+ [/^持续治疗 (\d+)$/,['Healing over time: {0}','Curación periódica: {0}','Soins périodiques : {0}','継続回復 {0}']]
+];
+const keys=[...dict.keys()].filter(k=>k.length>=2).sort((a,b)=>b.length-a.length);
+const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const words=new RegExp(keys.map(esc).join('|'),'g');
+function tr(value){
+ const text=String(value);if(lang==='zh-CN')return text;
+ const index=langs.indexOf(lang);if(index<0)return text;
+ if(dict.has(text))return dict.get(text)[index];
+ for(const [re,translations] of formats){
+  const m=text.match(re);if(!m)continue;
+  if(!translations){const labels={玩家:['Player','Jugador','Joueur','味方'],敌人:['Enemy','Enemigo','Ennemi','敵'],角色:['Character','Personaje','Personnage','キャラクター']};return labels[m[1]][index]+' '+m[2]}
+  return translations[index].replace(/\{(\d+)\}/g,(_,n)=>tr(m[Number(n)+1]||''));
+ }
+ if(text.includes('；'))return text.split('；').map(tr).join(' · ');
+ return text.replace(words,k=>dict.get(k)[index]);
+}
+const original=new WeakMap(),attributes=new WeakMap();
+function translateNode(n){
+ if(n.nodeType===3){
+  if(!n.parentElement||n.parentElement.closest('script,style,textarea,[data-no-i18n]'))return;
+  let rec=original.get(n);if(!rec||n.data!==rec.rendered)rec={source:n.data};
+  const value=tr(rec.source);rec.rendered=value;original.set(n,rec);if(n.data!==value)n.data=value;
+ }else if(n.nodeType===1){
+  if(n.matches('script,style,[data-no-i18n]'))return;
+  let rec=attributes.get(n)||{};
+  for(const attr of ['placeholder','aria-label','title'])if(n.hasAttribute(attr)){
+   const current=n.getAttribute(attr);if(!rec[attr]||current!==rec[attr].rendered)rec[attr]={source:current};
+   const value=tr(rec[attr].source);rec[attr].rendered=value;if(current!==value)n.setAttribute(attr,value);
+  }
+  attributes.set(n,rec);for(const child of [...n.childNodes])translateNode(child);
+ }
+}
+function setLanguage(next){
+ lang=supported.includes(next)?next:'en';document.documentElement.lang=lang;
+ document.title=tr('战斗数值实验室');document.getElementById('locale').value=lang;
+ document.getElementById('locale').setAttribute('aria-label',tr('界面语言'));
+ translateNode(document.body);
+ for(const input of document.querySelectorAll('[data-source-name]'))if(input.value===input.dataset.renderedName){input.value=displayName(input.dataset.sourceName);input.dataset.renderedName=input.value}
+ try{localStorage.setItem('combat-lab-language',lang)}catch(e){}
+}
+const presetNames=new Set(['战士','哥布林','守卫','游侠','牧师','兽人','斥候','斗士','岩甲首领','治疗术','治疗药水','重击','护盾术','毒击','再生术','战斗怒吼','新技能']);
+function displayName(value){return presetNames.has(value)?tr(value):value}
+function bindName(input,value){input.dataset.sourceName=value;input.value=displayName(value);input.dataset.renderedName=input.value}
+window.combatLocale={tr,displayName,bindName,get lang(){return lang},setLanguage};
+let initial='en';try{initial=localStorage.getItem('combat-lab-language')||'en'}catch(e){}
+setLanguage(initial);
+document.getElementById('locale').addEventListener('change',e=>setLanguage(e.target.value));
+new MutationObserver(records=>{
+ for(const r of records){
+  if(r.type==='characterData')translateNode(r.target);
+  else if(r.type==='attributes')translateNode(r.target);
+  else for(const n of r.addedNodes)translateNode(n);
+ }
+}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','aria-label','title']});
+})();
+
+</script>
+<script>
+(()=>{
+ const chineseParser=parseDescription;
+ const patterns={
+  en:{heal:/(?:heal|restore)[^\d]{0,55}(\d+)/i,damage:/(?:deal|inflict)[^\d]{0,40}(\d+)/i,shield:/(?:shield)[^\d]{0,15}(\d+)/i,dot:/(?:poison|damage over time)[^\d]{0,15}(\d+)/i,hot:/(?:regeneration|healing over time)[^\d]{0,15}(\d+)/i,drain:/(?:lifesteal|of (?:the )?(?:actual )?damage)[^\d]{0,12}(\d+)\s*%/i,percent:/(?:attack|atk)[^\d]{0,12}(\d+)\s*%|(\d+)\s*%\s*(?:of )?(?:attack|atk)/i,cd:/cooldown[^\d]{0,12}(\d+)/i,mp:/(?:costs?|spend)[^\d]{0,12}(\d+)\s*mp/i,allEnemy:/all enemies/i,allAlly:/all allies/i,ally:/lowest|ally|allies/i,self:/\bself\b|yourself/i,item:/potion|consumable|item/i,low:/below|under/i},
+  es:{heal:/(?:cura|recupera|restaura)[^\d]{0,55}(\d+)/i,damage:/(?:causa|inflige)[^\d]{0,40}(\d+)/i,shield:/escudo[^\d]{0,15}(\d+)/i,dot:/veneno[^\d]{0,15}(\d+)/i,hot:/regeneraci[oó]n[^\d]{0,15}(\d+)/i,drain:/(?:robo de vida|del da[ñn]o)[^\d]{0,12}(\d+)\s*%/i,percent:/(?:ataque|atk)[^\d]{0,12}(\d+)\s*%|(\d+)\s*%\s*(?:del? )?(?:ataque|atk)/i,cd:/recarga[^\d]{0,12}(\d+)/i,mp:/(?:coste|consume|gasta)[^\d]{0,12}(\d+)\s*mp/i,allEnemy:/todos los enemigos/i,allAlly:/todos los aliados/i,ally:/aliado/i,self:/propio|s[ií] mismo/i,item:/poci[oó]n|consumible|objeto/i,low:/menos del?|por debajo/i},
+  fr:{heal:/(?:soigne|rend|restaure)[^\d]{0,55}(\d+)/i,damage:/(?:inflige|cause)[^\d]{0,40}(\d+)/i,shield:/bouclier[^\d]{0,15}(\d+)/i,dot:/poison[^\d]{0,15}(\d+)/i,hot:/r[eé]g[eé]n[eé]ration[^\d]{0,15}(\d+)/i,drain:/(?:vol de vie|des d[eé]g[aâ]ts)[^\d]{0,12}(\d+)\s*%/i,percent:/(?:attaque|atk)[^\d]{0,12}(\d+)\s*%|(\d+)\s*%\s*(?:de l[’'])?(?:attaque|atk)/i,cd:/recharge[^\d]{0,12}(\d+)/i,mp:/(?:co[uû]t|consomme)[^\d]{0,12}(\d+)\s*mp/i,allEnemy:/tous les ennemis/i,allAlly:/tous les alli[eé]s/i,ally:/alli[eé]/i,self:/soi-m[eê]me/i,item:/potion|consommable|objet/i,low:/moins de|inf[eé]rieur/i},
+  ja:{heal:/(?:回復|治療)[^\d]{0,30}(\d+)|(\d+)[^\d]{0,10}(?:回復|治療)/,damage:/(?:与える|ダメージ)[^\d]{0,15}(\d+)|(\d+)[^\d]{0,10}ダメージ/,shield:/シールド[^\d]{0,15}(\d+)/,dot:/毒[^\d]{0,15}(\d+)/,hot:/再生[^\d]{0,15}(\d+)/,drain:/吸血[^\d]{0,10}(\d+)\s*[%％]/,percent:/攻撃力[^\d]{0,12}(\d+)\s*[%％]/,cd:/(?:待機|再使用)[^\d]{0,12}(\d+)/,mp:/(?:消費|消費MP)[^\d]{0,12}(\d+)\s*(?:mp)?/i,allEnemy:/敵全体/,allAlly:/味方全体/,ally:/味方/,self:/自分|自身/,item:/アイテム|回復薬|消耗品/,low:/未満|以下/}
+ };
+ parseDescription=function(text){
+  const lang=window.combatLocale?.lang||'en',p=patterns[lang];
+  if(!p||lang!=='ja'&&/[\u4e00-\u9fff]/.test(text))return chineseParser(text);
+  const find=k=>{const m=text.match(p[k]);return m?Number(m[1]||m[2]):null};
+  const fx=[],pct=find('percent'),dmg=find('damage'),heal=find('heal'),shield=find('shield'),dot=find('dot'),hot=find('hot'),drain=find('drain');
+  const duration=Number(text.match(/(?:for|durante|pendant|継続)\s*(\d+)\s*(?:turn|turno|tours|ターン)/i)?.[1]||3);
+  if(pct)fx.push(effect('damage',int(pct,1,1000),2,'atk'));else if(dmg)fx.push(effect('damage',int(dmg,1,1000)));
+  if(heal&&!drain)fx.push(effect('heal',int(heal,1,1000)));
+  if(shield)fx.push(effect('shield',int(shield,1,1000)));
+  if(dot)fx.push(effect('dot',int(dot,1,1000),int(duration,1,10)));
+  if(hot)fx.push(effect('hot',int(hot,1,1000),int(duration,1,10)));
+  if(drain&&fx.some(e=>e.type==='damage'))fx.push(effect('drain',int(drain,1,100)));
+  if(!fx.length)return null;
+  const first=text.match(/^([^,，。;；:：\n]{1,20})[,，;；:：]/)?.[1];
+  const name=first||window.combatLocale.tr('自定义技能');
+  const target=p.allEnemy.test(text)?'allEnemies':p.allAlly.test(text)?'allAllies':p.ally.test(text)?'ally':p.self.test(text)?'self':fx[0].type==='heal'?'ally':'enemy';
+  const threshold=Number(text.match(/(\d+)\s*[%％]/)?.[1]||40);
+  return skill('',name,p.item.test(text)?'item':'skill',target,fx,{cooldown:int(find('cd')||0,0,20),cost:int(find('mp')||0,0,200),condition:p.low.test(text)?(target==='self'?'selfLow':'allyLow'):'always',threshold:int(threshold,1,100)});
+ };
+})();
+
+</script></body></html>
